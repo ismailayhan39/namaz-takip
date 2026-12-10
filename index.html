@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Namaz">
+<meta name="theme-color" content="#0f8f7e">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Namaz Takip</title>
+<style>
+:root{
+  --pri:#0f8f7e; --pri-d:#0a6e61; --pri-l:#e3f3ef; --bg:#eef4f2; --card:#fff;
+  --text:#163330; --mute:#6c827d; --line:#e2ebe8;
+  --ok:#22a06b; --ok-l:#dff3e8; --warn:#f0a43a; --warn-l:#fdf0dc; --bad:#e5534b; --bad-l:#fbe3e1;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;}
+body{min-height:100vh;padding-bottom:calc(env(safe-area-inset-bottom) + 86px)}
+.page{display:none}.page.on{display:block;animation:fade .3s ease}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.wrap{padding:0 14px}
+
+/* üst bar */
+.top{background:var(--pri);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 54px;
+  display:flex;align-items:center;justify-content:space-between;position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;inset:0;opacity:.09;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.2'%3E%3Crect x='18' y='18' width='28' height='28'/%3E%3Crect x='18' y='18' width='28' height='28' transform='rotate(45 32 32)'/%3E%3C/g%3E%3C/svg%3E") 0 0/64px}
+.top h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.2px;position:relative;z-index:1}
+.chip{position:relative;z-index:1;background:#fff;color:var(--pri-d);font-size:12px;font-weight:700;padding:6px 10px;border-radius:10px;display:flex;gap:6px;align-items:center;letter-spacing:.4px}
+.chip i{width:14px;height:10px;border-radius:2px;background:#e30a17;position:relative;display:inline-block}
+.chip i::after{content:"☾";position:absolute;color:#fff;font-size:8px;left:2px;top:-1px;font-style:normal}
+.lift{margin-top:-40px;position:relative;z-index:2}
+
+.card{background:var(--card);border-radius:20px;box-shadow:0 2px 10px rgba(16,60,52,.06);border:1px solid var(--line)}
+
+/* tarih satırı */
+.drow{display:flex;gap:8px;margin-bottom:10px}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;box-shadow:0 2px 10px rgba(16,60,52,.05)}
+.pill.grow{flex:1}
+.pill svg{width:18px;height:18px;color:var(--pri)}
+.pill .m{color:var(--mute);font-weight:500}
+
+/* vakit bloğu */
+.vb{display:flex;align-items:stretch;padding:12px;gap:12px}
+.hstrip{writing-mode:vertical-rl;transform:rotate(180deg);background:var(--pri);color:#fff;border-radius:12px;
+  font-size:12px;font-weight:700;letter-spacing:.6px;text-align:center;padding:10px 6px}
+.grid6{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-content:center}
+.vt{border:1px solid var(--line);border-radius:12px;text-align:center;padding:7px 2px}
+.vt .l{font-size:11px;color:var(--mute);font-weight:600}
+.vt .h{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.vt.cur{background:var(--pri-l);border-color:var(--pri)}
+.vt.cur .l,.vt.cur .h{color:var(--pri-d)}
+.ringw{width:118px;flex:none;position:relative;display:grid;place-items:center}
+.ringw svg{width:118px;height:118px;transform:rotate(-90deg)}
+.ringw .in{position:absolute;text-align:center}
+.ringw .l{font-size:10.5px;color:var(--mute);font-weight:600;line-height:1.2;max-width:80px}
+.ringw .cd{font-size:17px;font-weight:800;color:var(--pri-d);font-variant-numeric:tabular-nums;margin-top:3px}
+
+/* ilerleme */
+.prog{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:10px 0}
+.prog b{font-size:14px}
+.segs{flex:1;display:flex;gap:4px}
+.seg{flex:1;height:8px;border-radius:9px;background:var(--line);transition:.35s}
+.seg.on{background:var(--ok)}
+.prog .n{font-weight:800;font-size:16px;color:var(--pri-d)}
+
+/* namaz kartları */
+.sec{font-size:13px;font-weight:700;color:var(--mute);margin:16px 4px 8px;letter-spacing:.3px}
+.list{display:flex;flex-direction:column;gap:8px}
+.pc{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;transition:.2s}
+.th{width:74px;height:52px;border-radius:12px;flex:none;position:relative;overflow:hidden}
+.th svg{position:absolute;inset:0;width:100%;height:100%}
+.pc .info{flex:1;min-width:0}
+.pc .nm{font-size:16px;font-weight:700;display:flex;gap:8px;align-items:baseline}
+.pc .nm span{font-size:13px;color:var(--mute);font-weight:600;font-variant-numeric:tabular-nums}
+.pc .st{font-size:12.5px;color:var(--mute);margin-top:3px;display:flex;align-items:center;gap:6px}
+.pc .st::before{content:"";width:7px;height:7px;border-radius:50%;background:#c3d0cc}
+.pc.done .st::before{background:var(--ok)}
+.pc.late .st::before{background:var(--bad)} .pc.late .st{color:var(--bad)}
+.pc.cur{border-color:var(--pri);box-shadow:0 0 0 3px rgba(15,143,126,.12)}
+.pc.cur .st::before{background:var(--pri)} .pc.cur .st{color:var(--pri-d);font-weight:600}
+.pc.fut{opacity:.6}
+.pc .rk{font-size:11.5px;color:#93a6a1;margin-top:2px}
+.chk{width:36px;height:36px;border-radius:50%;flex:none;border:2px solid #cfdbd7;background:#fff;padding:0;display:grid;place-items:center;transition:.2s cubic-bezier(.3,1.6,.5,1)}
+.chk svg{width:18px;height:18px;stroke:transparent}
+.chk.on{background:var(--ok);border-color:var(--ok)} .chk.on svg{stroke:#fff}
+.pc.late .chk:not(.on){border-color:var(--bad)}
+.pc.cur .chk:not(.on){border-color:var(--pri)}
+.chk:disabled{opacity:.4}
+
+/* söz */
+.quote{padding:16px 16px 14px;margin-top:14px;border-left:4px solid var(--pri)}
+.quote .t{font-size:12px;font-weight:700;color:var(--pri);display:flex;align-items:center;gap:6px}
+.quote .t::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.quote .q{font-size:15.5px;line-height:1.5;font-weight:600;margin-top:8px}
+.quote .s{font-size:12.5px;color:var(--warn);font-weight:700;margin-top:8px;text-align:right}
+
+/* kaza mini kart */
+.kmini{margin-top:14px;padding:16px;border-radius:20px;color:#fff;display:flex;align-items:center;gap:14px;
+  background:linear-gradient(135deg,#0d5249,#123b36);box-shadow:0 6px 18px rgba(13,82,73,.25)}
+.kmini .big{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.kmini .tx{flex:1}
+.kmini .tx b{display:block;font-size:15px}
+.kmini .tx span{font-size:12.5px;opacity:.75}
+.kmini button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:12px;padding:10px 12px;font-weight:700;font-family:inherit;font-size:13px}
+
+/* sayfa başlığı */
+.ptop{background:var(--pri);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 16px;display:flex;align-items:center;justify-content:space-between}
+.ptop h1{margin:0;font-size:22px;font-weight:700}
+.ptop .sub{font-size:13px;opacity:.85}
+
+/* takvim */
+.cal{padding:14px 12px 12px;margin-top:14px}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.calh b{font-size:16px}
+.calh button{width:36px;height:36px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--pri);font-size:18px;font-weight:700}
+.wd,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.wd span{font-size:11px;color:var(--mute);text-align:center;font-weight:700;padding-bottom:4px}
+.day{aspect-ratio:1;border-radius:10px;border:1.5px solid transparent;background:#f2f5f4;color:#a9b7b3;font-size:14px;font-weight:700;
+  position:relative;display:grid;place-items:center;padding:0;font-family:inherit}
+.day .c{position:absolute;right:2px;bottom:2px;font-size:9px;min-width:13px;height:13px;border-radius:4px;color:#fff;display:grid;place-items:center;padding:0 2px}
+.day.g{background:var(--ok-l);color:#1c6b49;border-color:#bfe5cf} .day.g .c{background:var(--ok)}
+.day.o{background:var(--warn-l);color:#9a5d0c;border-color:#f5d4a3} .day.o .c{background:var(--warn)}
+.day.r{background:var(--bad-l);color:#a6302a;border-color:#f3c2be} .day.r .c{background:var(--bad)}
+.day.t{background:#fff;color:var(--text);border-color:var(--line)}
+.day.sel{outline:2.5px solid var(--pri);outline-offset:1px}
+.day.today{color:var(--pri-d)}
+.day.empty{visibility:hidden}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:12px;font-size:11.5px;color:var(--mute);font-weight:600}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat{padding:14px 8px;text-align:center}
+.stat .v{font-size:24px;font-weight:800;color:var(--pri-d)}
+.stat .l{font-size:11.5px;color:var(--mute);margin-top:4px;font-weight:600}
+.dlist{padding:6px 14px;margin-top:12px}
+.dlist h3{font-size:14px;margin:10px 0 6px}
+.dr{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);font-size:15px;font-weight:600}
+.dr:first-of-type{border-top:0}
+.dr .s{font-size:12.5px;font-weight:700;margin-right:10px}
+.dr .s.y{color:var(--ok)} .dr .s.n{color:var(--bad)}
+.dr .rt{display:flex;align-items:center}
+
+/* kaza sayfası */
+.khero{margin-top:14px;padding:22px;border-radius:22px;color:#fff;text-align:center;background:linear-gradient(135deg,#0d5249,#123b36)}
+.khero .big{font-size:60px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.khero .l{opacity:.75;font-size:13px;margin-top:6px}
+.khero .bar{height:8px;border-radius:9px;background:rgba(255,255,255,.15);margin:18px 0 10px;overflow:hidden}
+.khero .bar i{display:block;height:100%;background:linear-gradient(90deg,#5fd3a5,#b9f0d6);border-radius:9px;transition:width .6s}
+.khero .est{font-size:13.5px;line-height:1.5;opacity:.92}
+.khero .est b{color:#b9f0d6}
+.kc{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 8px;margin-top:8px}
+.kc .th{width:56px;height:42px;border-radius:10px}
+.kc .nm{flex:1;font-size:16px;font-weight:700}
+.kc .nm small{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.kc .c{font-size:22px;font-weight:800;min-width:34px;text-align:right;margin-right:4px;font-variant-numeric:tabular-nums}
+.kc .c.zero{color:var(--ok)}
+.btn{height:40px;min-width:44px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--text);font-size:15px;font-weight:700;font-family:inherit;padding:0 12px}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn:active{transform:scale(.95)}
+.note{color:var(--mute);font-size:13px;line-height:1.5;margin:10px 4px}
+
+/* ayarlar */
+h2{font-size:14px;color:var(--mute);margin:20px 4px 8px;font-weight:700;letter-spacing:.3px}
+.field{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;margin-bottom:8px;font-size:15.5px;font-weight:600}
+.field input{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;font-family:inherit;width:90px;text-align:right;color:var(--text);background:#f7faf9}
+.field input[type=date]{width:auto}
+
+/* alt menü */
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);z-index:10}
+.tabs button{flex:1;background:none;border:0;color:#90a39e;font-size:11px;font-weight:700;padding:6px 0;font-family:inherit}
+.tabs button svg{display:block;margin:0 auto 3px;width:23px;height:23px}
+.tabs button.on{color:var(--pri)}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%) translateY(8px);background:var(--text);color:#fff;
+  padding:11px 16px;border-radius:14px;font-weight:600;font-size:14px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap;z-index:20}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.err{color:var(--bad);font-size:14px;margin:10px 4px;font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- ============ BUGÜN ============ -->
+<section class="page on" id="p-bugun">
+  <div class="top"><h1>Namaz Takip</h1><div class="chip"><i></i>İSTANBUL</div></div>
+  <div class="wrap lift">
+    <div class="drow">
+      <div class="pill grow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="date">—</span></div>
+      <div class="pill" id="streak-pill"><svg viewBox="0 0 24 24" fill="#f0a43a" stroke="none"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.3l6.6-.8z"/></svg><span id="streak">0</span></div>
+    </div>
+    <div class="card vb">
+      <div class="hstrip" id="hijri">—</div>
+      <div class="grid6" id="grid6"></div>
+      <div class="ringw">
+        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="#e3efec" stroke-width="7"/>
+          <circle id="ring" cx="50" cy="50" r="43" fill="none" stroke="#0f8f7e" stroke-width="7" stroke-linecap="round" stroke-dasharray="270.2" stroke-dashoffset="0"/></svg>
+        <div class="in"><div class="l" id="ring-l">Vaktin çıkmasına</div><div class="cd" id="ring-cd">--:--:--</div></div>
+      </div>
+    </div>
+    <div class="err" id="err" hidden></div>
+    <div class="card prog"><b>Bugün</b><div class="segs" id="segs"></div><span class="n" id="prog-n">0/5</span></div>
+
+    <div class="sec">GÜNLÜK NAMAZLAR</div>
+    <div class="list" id="today-list"></div>
+
+    <div class="kmini"><div class="big" id="kmini-n">0</div><div class="tx"><b>Kaza Takibi</b><span id="kmini-t">Kaza borcun yok</span></div><button onclick="go('kaza')">Aç</button></div>
+
+    <div class="card quote"><div class="t">Günün Sözü</div><div class="q" id="q"></div><div class="s" id="qs"></div></div>
+  </div>
+</section>
+
+<!-- ============ TAKVİM ============ -->
+<section class="page" id="p-takvim">
+  <div class="ptop"><h1>Aylık Takip</h1><span class="sub">Güne dokun, düzenle</span></div>
+  <div class="wrap">
+    <div class="stats">
+      <div class="card stat"><div class="v" id="st-seri">0</div><div class="l">gün seri</div></div>
+      <div class="card stat"><div class="v" id="st-ay">—</div><div class="l">bu ay</div></div>
+      <div class="card stat"><div class="v" id="st-top">0</div><div class="l">toplam vakit</div></div>
+    </div>
+    <div class="card cal">
+      <div class="calh"><button id="prev">‹</button><b id="cal-title">—</b><button id="next">›</button></div>
+      <div class="wd"><span>Pzt</span><span>Sal</span><span>Çar</span><span>Per</span><span>Cum</span><span>Cmt</span><span>Paz</span></div>
+      <div class="days" id="days"></div>
+      <div class="legend"><span><i style="background:var(--ok)"></i>5 vakit</span><span><i style="background:var(--warn)"></i>3-4 vakit</span><span><i style="background:var(--bad)"></i>0-2 vakit</span></div>
+    </div>
+    <div class="card dlist" id="dlist"></div>
+  </div>
+</section>
+
+<!-- ============ KAZA ============ -->
+<section class="page" id="p-kaza">
+  <div class="ptop"><h1>Kaza Takibi</h1><span class="sub">Farz + vitir</span></div>
+  <div class="wrap">
+    <div class="khero">
+      <div class="big" id="kaza-total">0</div><div class="l">vakit kaza borcu</div>
+      <div class="bar"><i id="kaza-bar" style="width:0"></i></div>
+      <div class="est" id="kaza-est"></div>
+    </div>
+    <div id="kaza-list"></div>
+    <div class="note">Bir kaza kıldığında <b>−1</b>'e bas. Yanlışlıkla bastıysan <b>+1</b> geri alır. İşaretlenmeyen vakitler ertesi gün otomatik eklenir.</div>
+  </div>
+</section>
+
+<!-- ============ AYARLAR ============ -->
+<section class="page" id="p-ayar">
+  <div class="ptop"><h1>Ayarlar</h1></div>
+  <div class="wrap">
+    <h2>TAKİP BAŞLANGICI</h2>
+    <div class="card field"><span>Başlangıç günü</span><input type="date" id="start-date"></div>
+    <div class="note">Bu günden önceki günler kazaya sayılmaz.</div>
+    <h2>ESKİ KAZA BORCU</h2>
+    <div class="note" style="margin-top:0">Uygulamadan önceki yıllardan kalan kazaların varsa buraya yaz.</div>
+    <div id="base-list"></div>
+    <h2>YEDEK</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="exp">Yedeği kopyala</button>
+      <button class="btn" id="imp">Yedekten yükle</button>
+    </div>
+    <div class="note">Veriler sadece bu telefonda durur. Ara ara yedeği Notlar'a yapıştır. Vakitler İstanbul için Diyanet hesabıyla gelir.</div>
+  </div>
+</section>
+
+<nav class="tabs">
+  <button data-p="bugun" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11l8-6 8 6v10"/><path d="M10 21v-5a2 2 0 0 1 4 0v5"/></svg>Bugün</button>
+  <button data-p="takvim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Takvim</button>
+  <button data-p="kaza"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/></svg>Kaza</button>
+  <button data-p="ayar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Ayarlar</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- vakit görselleri (gökyüzü + cami silueti) ----------
+const SKY = {
+  sabah: ['#2b3a6e','#8a6f9e','#f2a678', 'sunrise'],
+  ogle:  ['#2f86d0','#6fb3e6','#cbe6f5', 'sun'],
+  ikindi:['#4b86b8','#d9a65e','#f6d796', 'lowsun'],
+  aksam: ['#3a2a5e','#b8577a','#f59a5e', 'sunset'],
+  yatsi: ['#0d1638','#26306a','#4a4f8a', 'moon'],
+  vitir: ['#080d26','#1a2152','#2f3470', 'stars'],
+};
+function thumb(k){
+  const [a,b,c,kind] = SKY[k], id='g'+k+Math.random().toString(36).slice(2,6);
+  let body='';
+  if(kind==='sunrise') body=`<circle cx="52" cy="40" r="9" fill="#ffd38a"/><circle cx="52" cy="40" r="15" fill="#ffd38a" opacity=".25"/>`;
+  if(kind==='sun') body=`<circle cx="54" cy="14" r="8" fill="#fff6c9"/><circle cx="54" cy="14" r="14" fill="#fff6c9" opacity=".3"/>`;
+  if(kind==='lowsun') body=`<circle cx="56" cy="24" r="8" fill="#ffe3a0"/><circle cx="56" cy="24" r="14" fill="#ffe3a0" opacity=".3"/>`;
+  if(kind==='sunset') body=`<circle cx="22" cy="38" r="10" fill="#ffb27a"/><circle cx="22" cy="38" r="16" fill="#ffb27a" opacity=".25"/>`;
+  if(kind==='moon') body=`<circle cx="56" cy="13" r="6" fill="#f4ecd0"/><circle cx="58.5" cy="11.5" r="5" fill="#1b2456"/><circle cx="20" cy="9" r=".8" fill="#fff"/><circle cx="34" cy="16" r=".7" fill="#fff"/><circle cx="12" cy="20" r=".6" fill="#fff"/>`;
+  if(kind==='stars') body=[[14,8],[26,14],[40,7],[52,16],[62,9],[33,22],[8,18]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r=".9" fill="#fff" opacity=".9"/>`).join('')+`<path d="M47 10l1.2 2.8 2.8 1.2-2.8 1.2L47 18l-1.2-2.8-2.8-1.2 2.8-1.2z" fill="#f4ecd0"/>`;
+  const sil = kind==='sun'||kind==='lowsun' ? '#21524a' : '#0e1a2c';
+  return `<svg viewBox="0 0 74 52" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
+  <rect width="74" height="52" fill="url(#${id})"/>${body}
+  <path fill="${sil}" opacity=".9" d="M0 46h12v-8h2v-14l1.2-3 1.2 3v14h2v-2a8 8 0 0 1 6-7.7V26l1-1.5 1 1.5v2.3a8 8 0 0 1 6 7.7v2h2v-14l1.2-3 1.2 3v14h2v8H60c0-3 3-5 7-5s7 2 7 5v6H0z"/></svg>`;
+}
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+const P = [
+  {k:'sabah', n:'Sabah',  t:'Fajr',    end:'Sunrise', rk:'2 sünnet · 2 farz'},
+  {k:'ogle',  n:'Öğle',   t:'Dhuhr',   end:'Asr',     rk:'4 sünnet · 4 farz · 2 son sünnet'},
+  {k:'ikindi',n:'İkindi', t:'Asr',     end:'Maghrib', rk:'4 sünnet · 4 farz'},
+  {k:'aksam', n:'Akşam',  t:'Maghrib', end:'Isha',    rk:'3 farz · 2 sünnet'},
+  {k:'yatsi', n:'Yatsı',  t:'Isha',    end:null,      rk:'4 sünnet · 4 farz · 2 son sünnet'},
+  {k:'vitir', n:'Vitir',  t:'Isha',    end:null,      rk:'3 rekât vacip'},
+];
+const FARZ = P.slice(0,5);
+const AY = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const GUN = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+const HICRI = ['Muharrem','Safer','Rebiülevvel','Rebiülahir','Cemaziyelevvel','Cemaziyelahir','Recep','Şaban','Ramazan','Şevval','Zilkade','Zilhicce'];
+const SOZ = [
+  ['Namaz dinin direğidir.','Hadis-i şerif'],
+  ['Kulun Rabbine en yakın olduğu an, secdede olduğu andır.','Müslim'],
+  ['Allah katında amellerin en sevimlisi, vaktinde kılınan namazdır.','Buhârî'],
+  ['Beş vakit namaz, kapının önünden akan bir nehirde günde beş kez yıkanmak gibidir.','Buhârî, Müslim'],
+  ['Sabır ve namazla Allah\'tan yardım dileyin.','Bakara, 45'],
+  ['Namaz, hayâsızlıktan ve kötülükten alıkoyar.','Ankebût, 45'],
+  ['Beni anmak için namaz kıl.','Tâhâ, 14'],
+  ['Namazlara ve orta namaza devam edin.','Bakara, 238'],
+  ['Kıyamet günü kulun ilk hesaba çekileceği amel namazdır.','Tirmizî'],
+  ['Gözümün nuru namazda kılındı.','Nesâî'],
+];
+
+// test için: ?saat=HH:MM
+const FAKE = new URLSearchParams(location.search).get('saat');
+if(FAKE){ const R=Date, [fh,fm]=FAKE.split(':').map(Number); const b=new R(); b.setHours(fh,fm,0,0); const off=b-R.now();
+  window.Date = class extends R{ constructor(...a){ a.length?super(...a):super(R.now()+off); } static now(){ return R.now()+off; } }; }
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseKey = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+const at = (d,hm) => { const [h,m]=hm.split(':').map(Number); const x=new Date(d); x.setHours(h,m,0,0); return x; };
+const midnight = d => { const x=new Date(d); x.setHours(0,0,0,0); return x; };
+
+// ---------- veri ----------
+const S = JSON.parse(localStorage.getItem('namaz') || 'null') || {start:key(new Date()), days:{}, base:{}, paid:{}};
+const save = () => localStorage.setItem('namaz', JSON.stringify(S));
+save();
+
+function kazaLeft(){
+  const m = {}; P.forEach(p=>m[p.k]=0);
+  const today = key(new Date());
+  for(let d=parseKey(S.start); key(d)<today; d=addDays(d,1)){
+    const rec = S.days[key(d)] || {};
+    P.forEach(p=>{ if(!rec[p.k]) m[p.k]++; });
+  }
+  const r = {}; P.forEach(p => r[p.k] = Math.max(0,(+S.base[p.k]||0) + m[p.k] - (+S.paid[p.k]||0)));
+  return r;
+}
+function streak(){
+  let n=0, d=new Date();
+  const tr=S.days[key(d)]||{}; if(!FARZ.every(p=>tr[p.k])) d=addDays(d,-1);
+  while(key(d)>=S.start){ const r=S.days[key(d)]||{}; if(FARZ.every(p=>r[p.k])){n++; d=addDays(d,-1);} else break; }
+  return n;
+}
+
+// ---------- vakitler ----------
+async function loadMonth(y,m){
+  const ck = `vakit-${y}-${pad(m)}`, c = localStorage.getItem(ck);
+  if(c) return JSON.parse(c);
+  const r = await fetch(`https://api.aladhan.com/v1/calendarByCity/${y}/${m}?city=Istanbul&country=Turkey&method=13`);
+  const j = await r.json(), out = {};
+  j.data.forEach(d=>{
+    const [dd,mm,yy] = d.date.gregorian.date.split('-');
+    const t = {}; for(const k in d.timings) t[k] = d.timings[k].slice(0,5);
+    out[`${yy}-${mm}-${dd}`] = {t, h:{d:+d.date.hijri.day, m:d.date.hijri.month.number, y:d.date.hijri.year}};
+  });
+  localStorage.setItem(ck, JSON.stringify(out));
+  return out;
+}
+async function getDay(d){ return (await loadMonth(d.getFullYear(), d.getMonth()+1))[key(d)]; }
+let TODAY=null, TOMORROW=null, YESTERDAY=null;
+
+const V6 = [['Fajr','İmsak'],['Sunrise','Güneş'],['Dhuhr','Öğle'],['Asr','İkindi'],['Maghrib','Akşam'],['Isha','Yatsı']];
+// şu anki vakit aralığı: [başlangıç, bitiş, isim, index]
+function window_(now){
+  const d0 = midnight(now);
+  const pts = V6.map(([k,l])=>[at(d0,TODAY.t[k]),l]);
+  for(let i=pts.length-1;i>=0;i--) if(now>=pts[i][0]){
+    const end = i<5 ? pts[i+1][0] : at(addDays(d0,1),TOMORROW?TOMORROW.t.Fajr:'06:00');
+    return {start:pts[i][0], end, name:pts[i][1], i};
+  }
+  const ystart = YESTERDAY ? at(addDays(d0,-1),YESTERDAY.t.Isha) : addDays(pts[0][0],-1);
+  return {start:ystart, end:pts[0][0], name:'Yatsı', i:5, prev:true};
+}
+
+// ---------- bugün ----------
+function renderToday(){
+  const now = new Date(), d0 = midnight(now);
+  $('date').innerHTML = `${now.getDate()} ${AY[now.getMonth()]} ${now.getFullYear()} <span class="m">${GUN[now.getDay()]}</span>`;
+  $('streak').textContent = streak();
+  if(!TODAY) return;
+  $('hijri').textContent = `${TODAY.h.d} ${HICRI[TODAY.h.m-1]} ${TODAY.h.y}`;
+  const w = window_(now);
+  $('grid6').innerHTML = V6.map(([k,l],i)=>`<div class="vt ${i===w.i && !w.prev?'cur':''}"><div class="l">${l}</div><div class="h">${TODAY.t[k]}</div></div>`).join('');
+
+  const rec = S.days[key(now)] || {};
+  const done = FARZ.filter(p=>rec[p.k]).length;
+  $('segs').innerHTML = FARZ.map(p=>`<div class="seg ${rec[p.k]?'on':''}"></div>`).join('');
+  $('prog-n').textContent = `${done}/5`;
+
+  const list = $('today-list'); list.innerHTML='';
+  P.forEach(p=>{
+    const start = at(d0, TODAY.t[p.t]);
+    const end = p.end ? at(d0, TODAY.t[p.end]) : at(addDays(d0,1), TOMORROW ? TOMORROW.t.Fajr : '06:00');
+    const fut = now<start, cur = now>=start && now<end, late = !fut && !cur && !rec[p.k];
+    const st = rec[p.k] ? 'Kılındı' : cur ? `Vakit içinde · ${fmtLeft(end-now)} kaldı` : late ? 'Kılınmadı · vakit çıktı' : `${fmtLeft(start-now)} sonra`;
+    const el = document.createElement('div');
+    el.className = 'card pc' + (rec[p.k]?' done':fut?' fut':cur&&p.k!=='vitir'?' cur':late?' late':'');
+    el.innerHTML = `<div class="th">${thumb(p.k)}</div>
+      <div class="info"><div class="nm">${p.n} Namazı${p.k!=='vitir'?`<span>${TODAY.t[p.t]}</span>`:''}</div>
+      <div class="st">${st}</div><div class="rk">${p.rk}</div></div>
+      <button class="chk ${rec[p.k]?'on':''}" ${fut?'disabled':''} aria-label="${p.n} kıldım">${CHECK}</button>`;
+    el.querySelector('button').onclick = ()=>toggle(key(now), p.k);
+    list.appendChild(el);
+  });
+
+  const doy = Math.floor((now - new Date(now.getFullYear(),0,0))/864e5);
+  const [q,src] = SOZ[doy % SOZ.length];
+  $('q').textContent = `“${q}”`; $('qs').textContent = `(${src})`;
+}
+function fmtLeft(ms){ const m=Math.ceil(ms/60000), h=Math.floor(m/60); return h?`${h} sa ${m%60} dk`:`${m} dk`; }
+function tick(){
+  if(!TODAY) return;
+  const now = new Date(), w = window_(now);
+  const s = Math.max(0,Math.floor((w.end-now)/1000));
+  $('ring-l').textContent = `${w.name} vaktinin çıkmasına`;
+  $('ring-cd').textContent = `${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`;
+  $('ring').style.strokeDashoffset = 270.2 * (1 - (w.end-now)/(w.end-w.start));
+}
+
+function toggle(dk, pk){
+  S.days[dk] = S.days[dk] || {};
+  const on = !S.days[dk][pk];
+  if(on) S.days[dk][pk]=true; else delete S.days[dk][pk];
+  if(!Object.keys(S.days[dk]).length) delete S.days[dk];
+  save(); renderAll();
+  if(navigator.vibrate) navigator.vibrate(12);
+  if(on && dk===key(new Date()) && FARZ.every(p=>S.days[dk][p.k])) toast('Bugünün beş vakti tamam, Allah kabul etsin');
+}
+
+// ---------- takvim ----------
+let calY, calM, selDay = key(new Date());
+function dayClass(k){
+  const today = key(new Date());
+  if(k < S.start || k > today) return '';
+  const rec = S.days[k]||{}, n = FARZ.filter(p=>rec[p.k]).length;
+  if(k===today && n<5) return 't';
+  return n===5?'g': n>=3?'o':'r';
+}
+function renderCal(){
+  const now = new Date();
+  if(calY===undefined){ calY=now.getFullYear(); calM=now.getMonth(); }
+  $('cal-title').textContent = `${AY[calM]} ${calY}`;
+  const first = new Date(calY,calM,1), off = (first.getDay()+6)%7, nd = new Date(calY,calM+1,0).getDate();
+  let h=''; for(let i=0;i<off;i++) h+='<span class="day empty"></span>';
+  let full=0, cnt=0, tot=0;
+  for(let d=1; d<=nd; d++){
+    const k = `${calY}-${pad(calM+1)}-${pad(d)}`, cls = dayClass(k), rec=S.days[k]||{};
+    const n = FARZ.filter(p=>rec[p.k]).length;
+    if(cls){ cnt++; tot+=n; }
+    h += `<button class="day ${cls} ${k===selDay?'sel':''} ${k===key(now)?'today':''}" data-k="${k}">${d}${cls?`<span class="c">${n}</span>`:''}</button>`;
+  }
+  $('days').innerHTML = h;
+  $('days').querySelectorAll('.day[data-k]').forEach(b=>b.onclick=()=>{
+    if(b.dataset.k > key(new Date())) return;
+    selDay=b.dataset.k; renderCal();
+  });
+  $('st-seri').textContent = streak();
+  $('st-ay').textContent = cnt ? Math.round(100*tot/(cnt*5))+'%' : '—';
+  let all=0; for(const k in S.days) all += Object.keys(S.days[k]).length;
+  $('st-top').textContent = all;
+  // seçili gün
+  const sd = parseKey(selDay), rec = S.days[selDay]||{};
+  let dl = `<h3>Namaz Durumu · ${sd.getDate()} ${AY[sd.getMonth()]} ${GUN[sd.getDay()]}</h3>`;
+  P.forEach(p=>{
+    dl += `<div class="dr"><span>${p.n} Namazı</span><span class="rt"><span class="s ${rec[p.k]?'y':'n'}">${rec[p.k]?'Kılındı':'Kılınmadı'}</span>
+      <button class="chk ${rec[p.k]?'on':''}" data-p="${p.k}">${CHECK}</button></span></div>`;
+  });
+  if(selDay < S.start) dl += `<div class="note">Bu gün takip başlangıcından önce, kazaya sayılmaz.</div>`;
+  $('dlist').innerHTML = dl;
+  $('dlist').querySelectorAll('.chk').forEach(b=>b.onclick=()=>toggle(selDay,b.dataset.p));
+}
+$('prev').onclick=()=>{ calM--; if(calM<0){calM=11;calY--;} renderCal(); };
+$('next').onclick=()=>{ calM++; if(calM>11){calM=0;calY++;} renderCal(); };
+
+// ---------- kaza ----------
+function renderKaza(){
+  const left = kazaLeft();
+  const total = Object.values(left).reduce((a,b)=>a+b,0);
+  const paid = Object.values(S.paid).reduce((a,b)=>a+(+b||0),0);
+  $('kaza-total').textContent = total;
+  $('kmini-n').textContent = total;
+  $('kmini-t').textContent = total ? 'vakit kaza borcun var' : 'Kaza borcun yok';
+  $('kaza-bar').style.width = (total+paid ? 100*paid/(total+paid) : 100) + '%';
+  const days = Math.max(...Object.values(left));
+  $('kaza-est').innerHTML = total===0
+    ? (paid ? `<b>${paid}</b> vakit kaza kıldın, borcun kalmadı. Allah kabul etsin.` : 'Kaza borcun yok. Allah kabul etsin.')
+    : `Şimdiye kadar <b>${paid}</b> vakit kaza kıldın.<br>Her gün 1 günlük kaza kılarsan <b>${days} günde</b> biter.`;
+  const l = $('kaza-list'); l.innerHTML='';
+  P.forEach(p=>{
+    const r = document.createElement('div'); r.className='card kc';
+    r.innerHTML = `<div class="th">${thumb(p.k)}</div><div class="nm">${p.n}<small>${p.k==='vitir'?'vacip':'farz'}</small></div>
+      <div class="c ${left[p.k]?'':'zero'}">${left[p.k]}</div><button class="btn">+1</button><button class="btn p">−1</button>`;
+    const [plus, minus] = r.querySelectorAll('button');
+    minus.onclick = ()=>{ if(left[p.k]<=0) return; S.paid[p.k]=(+S.paid[p.k]||0)+1; save(); renderAll(); toast(`${p.n} kazası kılındı · Allah kabul etsin`); };
+    plus.onclick  = ()=>{ if((+S.paid[p.k]||0)>0) S.paid[p.k]--; else S.base[p.k]=(+S.base[p.k]||0)+1; save(); renderAll(); };
+    l.appendChild(r);
+  });
+}
+
+// ---------- ayarlar ----------
+function renderAyar(){
+  $('start-date').value = S.start;
+  const b = $('base-list'); b.innerHTML='';
+  P.forEach(p=>{
+    const f = document.createElement('div'); f.className='card field';
+    f.innerHTML = `<span>${p.n}</span><input type="number" inputmode="numeric" min="0" value="${+S.base[p.k]||0}">`;
+    f.querySelector('input').onchange = e=>{ S.base[p.k]=Math.max(0,parseInt(e.target.value)||0); save(); renderKaza(); };
+    b.appendChild(f);
+  });
+}
+$('start-date').onchange = e=>{ if(e.target.value){ S.start=e.target.value; save(); renderAll(); } };
+$('exp').onclick = async ()=>{
+  const txt = JSON.stringify({start:S.start,days:S.days,base:S.base,paid:S.paid});
+  try{ await navigator.clipboard.writeText(txt); toast('Yedek panoya kopyalandı'); } catch{ prompt('Bu metni kopyala:', txt); }
+};
+$('imp').onclick = ()=>{
+  const txt = prompt('Yedek metnini yapıştır:'); if(!txt) return;
+  try{ const o=JSON.parse(txt); if(!o.days) throw 0; Object.assign(S,o); save(); renderAll(); toast('Yedek yüklendi'); } catch{ toast('Yedek okunamadı'); }
+};
+
+// ---------- genel ----------
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('on'),1900); }
+function renderAll(){ renderToday(); renderCal(); renderKaza(); renderAyar(); tick(); }
+function go(p){
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.p===p));
+  document.querySelectorAll('.page').forEach(x=>x.classList.toggle('on',x.id==='p-'+p));
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+
+let lastDay = key(new Date());
+async function boot(){
+  const now = new Date();
+  try{
+    TODAY = await getDay(now);
+    TOMORROW = await getDay(addDays(now,1));
+    YESTERDAY = await getDay(addDays(now,-1));
+    $('err').hidden = true;
+  }catch(e){
+    $('err').hidden = false; $('err').textContent = 'Vakitler yüklenemedi. İnternet bağlantını kontrol et.';
+  }
+  renderAll();
+}
+boot();
+if(location.hash) go(location.hash.slice(1));
+setInterval(()=>{
+  tick();
+  if(key(new Date())!==lastDay){ lastDay=key(new Date()); selDay=lastDay; boot(); }
+  else if(new Date().getSeconds()===0) renderToday();
+},1000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) boot(); });
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
