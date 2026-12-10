@@ -68,6 +68,9 @@ body{min-height:100vh;padding-bottom:calc(env(safe-area-inset-bottom) + 86px)}
 .seg{flex:1;height:8px;border-radius:9px;background:var(--line);transition:.35s}
 .seg.on{background:var(--ok)}
 .prog .n{font-weight:800;font-size:16px;color:var(--pri-d)}
+.prog.full{background:var(--ok);border-color:var(--ok);color:#fff}
+.prog.full .seg{background:rgba(255,255,255,.9)}
+.prog.full .n{color:#fff}
 
 /* namaz kartları */
 .sec{font-size:13px;font-weight:700;color:var(--mute);margin:16px 4px 8px;letter-spacing:.3px}
@@ -180,6 +183,12 @@ h2{font-size:14px;color:var(--mute);margin:20px 4px 8px;font-weight:700;letter-s
   padding:11px 16px;border-radius:14px;font-weight:600;font-size:14px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap;z-index:20}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .err{color:var(--bad);font-size:14px;margin:10px 4px;font-weight:600}
+/* masaüstü: telefon boyutu */
+@media (min-width:600px){
+  html{background:#d9e4e1}
+  body{max-width:430px;margin:0 auto;box-shadow:0 0 60px rgba(16,60,52,.18);position:relative}
+  .tabs{left:50%;right:auto;width:430px;transform:translateX(-50%)}
+}
 </style>
 </head>
 <body>
@@ -202,7 +211,7 @@ h2{font-size:14px;color:var(--mute);margin:20px 4px 8px;font-weight:700;letter-s
       </div>
     </div>
     <div class="err" id="err" hidden></div>
-    <div class="card prog"><b>Bugün</b><div class="segs" id="segs"></div><span class="n" id="prog-n">0/5</span></div>
+    <div class="card prog" id="prog"><b>Bugün</b><div class="segs" id="segs"></div><span class="n" id="prog-n">0/5</span></div>
 
     <div class="sec">GÜNLÜK NAMAZLAR</div>
     <div class="list" id="today-list"></div>
@@ -402,7 +411,8 @@ function renderToday(){
   const rec = S.days[key(now)] || {};
   const done = FARZ.filter(p=>rec[p.k]).length;
   $('segs').innerHTML = FARZ.map(p=>`<div class="seg ${rec[p.k]?'on':''}"></div>`).join('');
-  $('prog-n').textContent = `${done}/5`;
+  $('prog-n').textContent = done===5 ? '5/5 ✓' : `${done}/5`;
+  $('prog').classList.toggle('full', done===5);
 
   const list = $('today-list'); list.innerHTML='';
   P.forEach(p=>{
@@ -448,9 +458,11 @@ function toggle(dk, pk){
 let calY, calM, selDay = key(new Date());
 function dayClass(k){
   const today = key(new Date());
-  if(k < S.start || k > today) return '';
+  if(k > today) return '';
   const rec = S.days[k]||{}, n = FARZ.filter(p=>rec[p.k]).length;
-  if(k===today && n<5) return 't';
+  if(n===5) return 'g';
+  if(k < S.start && !n) return '';
+  if(k===today) return n ? 'o' : 't';
   return n===5?'g': n>=3?'o':'r';
 }
 function renderCal(){
