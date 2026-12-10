@@ -137,6 +137,16 @@ body{min-height:100vh;padding-bottom:calc(env(safe-area-inset-bottom) + 86px)}
 .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:12px;font-size:11.5px;color:var(--mute);font-weight:600}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stats.two{grid-template-columns:1fr 1fr;margin-top:8px}
+.stat .v.red{color:var(--bad)}
+.month{margin-top:14px;padding:16px}
+.month .mt{font-size:13px;font-weight:700;color:var(--mute)}
+.month .mv{display:flex;align-items:baseline;gap:8px;margin-top:4px}
+.month .mv b{font-size:38px;font-weight:800;color:var(--pri-d);line-height:1;font-variant-numeric:tabular-nums}
+.month .mv span{font-size:15px;font-weight:600;color:var(--mute)}
+.mbar{height:10px;border-radius:9px;background:var(--line);margin:12px 0 8px;overflow:hidden}
+.mbar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--pri),var(--ok));transition:width .5s}
+.mrow{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);font-weight:600}
 .stat{padding:14px 8px;text-align:center}
 .stat .v{font-size:24px;font-weight:800;color:var(--pri-d)}
 .stat .l{font-size:11.5px;color:var(--mute);margin-top:4px;font-weight:600}
@@ -226,10 +236,15 @@ h2{font-size:14px;color:var(--mute);margin:20px 4px 8px;font-weight:700;letter-s
 <section class="page" id="p-takvim">
   <div class="ptop"><h1>Aylık Takip</h1><span class="sub">Güne dokun, düzenle</span></div>
   <div class="wrap">
-    <div class="stats">
-      <div class="card stat"><div class="v" id="st-seri">0</div><div class="l">gün seri</div></div>
-      <div class="card stat"><div class="v" id="st-ay">—</div><div class="l">bu ay</div></div>
-      <div class="card stat"><div class="v" id="st-top">0</div><div class="l">toplam vakit</div></div>
+    <div class="card month">
+      <div class="mt" id="m-title">Bu ay</div>
+      <div class="mv"><b id="m-kil">0</b><span id="m-of">/ 155 vakit kılındı</span></div>
+      <div class="mbar"><i id="m-bar"></i></div>
+      <div class="mrow"><span id="m-pct">%0</span><span id="m-kalan"></span></div>
+    </div>
+    <div class="stats two">
+      <div class="card stat"><div class="v" id="st-seri">0</div><div class="l">gün seri (5/5)</div></div>
+      <div class="card stat"><div class="v red" id="st-miss">0</div><div class="l">kılınmadı → kazaya</div></div>
     </div>
     <div class="card cal">
       <div class="calh"><button id="prev">‹</button><b id="cal-title">—</b><button id="next">›</button></div>
@@ -251,7 +266,7 @@ h2{font-size:14px;color:var(--mute);margin:20px 4px 8px;font-weight:700;letter-s
       <div class="est" id="kaza-est"></div>
     </div>
     <div id="kaza-list"></div>
-    <div class="note">Bir kaza kıldığında <b>−1</b>'e bas. Yanlışlıkla bastıysan <b>+1</b> geri alır. İşaretlenmeyen vakitler ertesi gün otomatik eklenir.</div>
+    <div class="note">Bir kaza kıldığında <b>−1</b>'e bas. Yanlışlıkla bastıysan <b>+1</b> geri alır. Bir günde işaretlenmeyen farz vakitler o gün bitince buraya otomatik eklenir. Vitir kazasını Ayarlar'dan elle ekleyebilirsin.</div>
   </div>
 </section>
 
@@ -351,12 +366,18 @@ const S = JSON.parse(localStorage.getItem('namaz') || 'null') || {start:key(new 
 const save = () => localStorage.setItem('namaz', JSON.stringify(S));
 save();
 
+function effStart(){
+  let st = S.start;
+  for(const k in S.days) if(k < st && Object.keys(S.days[k]).length) st = k;
+  return st;
+}
+// gün bitince kılınmayan farzlar kazaya düşer (vitir sadece elle)
 function kazaLeft(){
   const m = {}; P.forEach(p=>m[p.k]=0);
   const today = key(new Date());
-  for(let d=parseKey(S.start); key(d)<today; d=addDays(d,1)){
+  for(let d=parseKey(effStart()); key(d)<today; d=addDays(d,1)){
     const rec = S.days[key(d)] || {};
-    P.forEach(p=>{ if(!rec[p.k]) m[p.k]++; });
+    FARZ.forEach(p=>{ if(!rec[p.k]) m[p.k]++; });
   }
   const r = {}; P.forEach(p => r[p.k] = Math.max(0,(+S.base[p.k]||0) + m[p.k] - (+S.paid[p.k]||0)));
   return r;
@@ -364,7 +385,7 @@ function kazaLeft(){
 function streak(){
   let n=0, d=new Date();
   const tr=S.days[key(d)]||{}; if(!FARZ.every(p=>tr[p.k])) d=addDays(d,-1);
-  while(key(d)>=S.start){ const r=S.days[key(d)]||{}; if(FARZ.every(p=>r[p.k])){n++; d=addDays(d,-1);} else break; }
+  while(key(d)>=effStart()){ const r=S.days[key(d)]||{}; if(FARZ.every(p=>r[p.k])){n++; d=addDays(d,-1);} else break; }
   return n;
 }
 
@@ -461,7 +482,7 @@ function dayClass(k){
   if(k > today) return '';
   const rec = S.days[k]||{}, n = FARZ.filter(p=>rec[p.k]).length;
   if(n===5) return 'g';
-  if(k < S.start && !n) return '';
+  if(k < effStart() && !n) return '';
   if(k===today) return n ? 'o' : 't';
   return n===5?'g': n>=3?'o':'r';
 }
@@ -483,10 +504,22 @@ function renderCal(){
     if(b.dataset.k > key(new Date())) return;
     selDay=b.dataset.k; renderCal();
   });
+  // ay özeti
+  const total = nd*5, todayK = key(new Date()), es = effStart();
+  let kil=0, miss=0;
+  for(let d=1; d<=nd; d++){
+    const k = `${calY}-${pad(calM+1)}-${pad(d)}`, rec=S.days[k]||{};
+    const n = FARZ.filter(p=>rec[p.k]).length; kil += n;
+    if(k>=es && k<todayK) miss += 5-n;
+  }
+  $('m-title').textContent = `${AY[calM]} ${calY}`;
+  $('m-kil').textContent = kil;
+  $('m-of').textContent = `/ ${total} vakit kılındı`;
+  $('m-bar').style.width = (100*kil/total)+'%';
+  $('m-pct').textContent = `%${Math.round(100*kil/total)}`;
+  $('m-kalan').textContent = `${total-kil} vakit kaldı`;
   $('st-seri').textContent = streak();
-  $('st-ay').textContent = cnt ? Math.round(100*tot/(cnt*5))+'%' : '—';
-  let all=0; for(const k in S.days) all += Object.keys(S.days[k]).length;
-  $('st-top').textContent = all;
+  $('st-miss').textContent = miss;
   // seçili gün
   const sd = parseKey(selDay), rec = S.days[selDay]||{};
   let dl = `<h3>Namaz Durumu · ${sd.getDate()} ${AY[sd.getMonth()]} ${GUN[sd.getDay()]}</h3>`;
@@ -494,7 +527,7 @@ function renderCal(){
     dl += `<div class="dr"><span>${p.n} Namazı</span><span class="rt"><span class="s ${rec[p.k]?'y':'n'}">${rec[p.k]?'Kılındı':'Kılınmadı'}</span>
       <button class="chk ${rec[p.k]?'on':''}" data-p="${p.k}">${CHECK}</button></span></div>`;
   });
-  if(selDay < S.start) dl += `<div class="note">Bu gün takip başlangıcından önce, kazaya sayılmaz.</div>`;
+  if(selDay < effStart()) dl += `<div class="note">Bu gün takip başlangıcından önce, kazaya sayılmaz.</div>`;
   $('dlist').innerHTML = dl;
   $('dlist').querySelectorAll('.chk').forEach(b=>b.onclick=()=>toggle(selDay,b.dataset.p));
 }
@@ -508,7 +541,10 @@ function renderKaza(){
   const paid = Object.values(S.paid).reduce((a,b)=>a+(+b||0),0);
   $('kaza-total').textContent = total;
   $('kmini-n').textContent = total;
-  $('kmini-t').textContent = total ? 'vakit kaza borcun var' : 'Kaza borcun yok';
+  const nowd=new Date(), d0=midnight(nowd), rec=S.days[key(nowd)]||{};
+  const gone = TODAY ? FARZ.filter(p=>!rec[p.k] && nowd >= (p.end?at(d0,TODAY.t[p.end]):addDays(d0,1))).length : 0;
+  const open = 5 - FARZ.filter(p=>rec[p.k]).length;
+  $('kmini-t').textContent = (total ? 'vakit kaza borcun var' : 'Kaza borcun yok') + (open ? ` · bugün ${open} vakit işaretlenmedi, gün sonunda kılınmayanlar eklenir` : '');
   $('kaza-bar').style.width = (total+paid ? 100*paid/(total+paid) : 100) + '%';
   const days = Math.max(...Object.values(left));
   $('kaza-est').innerHTML = total===0
@@ -517,7 +553,7 @@ function renderKaza(){
   const l = $('kaza-list'); l.innerHTML='';
   P.forEach(p=>{
     const r = document.createElement('div'); r.className='card kc';
-    r.innerHTML = `<div class="th">${thumb(p.k)}</div><div class="nm">${p.n}<small>${p.k==='vitir'?'vacip':'farz'}</small></div>
+    r.innerHTML = `<div class="th">${thumb(p.k)}</div><div class="nm">${p.n}<small>${p.k==='vitir'?'vacip · elle eklenir':'farz'}</small></div>
       <div class="c ${left[p.k]?'':'zero'}">${left[p.k]}</div><button class="btn">+1</button><button class="btn p">−1</button>`;
     const [plus, minus] = r.querySelectorAll('button');
     minus.onclick = ()=>{ if(left[p.k]<=0) return; S.paid[p.k]=(+S.paid[p.k]||0)+1; save(); renderAll(); toast(`${p.n} kazası kılındı · Allah kabul etsin`); };
